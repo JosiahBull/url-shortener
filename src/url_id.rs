@@ -7,7 +7,7 @@ use rocket::outcome::Outcome::*;
 use rocket_sync_db_pools::rusqlite;
 use serde::{Deserialize, Serialize};
 
-//// Helper Functions (mostly for url generation) ////
+// Helper functions for URL generation.
 
 /// A 62-char alphabet, which is used for our base conversion into the shortened url.
 pub const ALPHABET: &[char] = &[
@@ -191,8 +191,8 @@ pub struct UrlID {
 impl Default for UrlID {
     fn default() -> Self {
         UrlID {
-            id: std::i64::MAX,
-            exp: std::i64::MAX,
+            id: i64::MAX,
+            exp: i64::MAX,
             crt: get_time_seconds(),
             url: String::default(),
         }
@@ -286,16 +286,16 @@ impl<'r> FromData<'r> for UncommittedUrlID {
         // Ensure correct content type
         let share_ct = ContentType::new("application", "json");
         if req.content_type() != Some(&share_ct) {
-            return Failure((Status::UnsupportedMediaType, UrlIDError::ContentType));
+            return Error((Status::UnsupportedMediaType, UrlIDError::ContentType));
         }
 
         let limit = 1024.bytes(); //Set the maximum size we'll unwrap
                                   //Read the data
         let string = match data.open(limit).into_string().await {
             Ok(string) if string.is_complete() => string.into_inner(),
-            Ok(_) => return Failure((Status::PayloadTooLarge, UrlIDError::TooLarge)),
+            Ok(_) => return Error((Status::PayloadTooLarge, UrlIDError::TooLarge)),
             Err(e) => {
-                return Failure((
+                return Error((
                     Status::InternalServerError,
                     UrlIDError::ServerError(e.to_string()),
                 ))
@@ -307,12 +307,10 @@ impl<'r> FromData<'r> for UncommittedUrlID {
         // Attempt to parse the string with serde into our struct
         let mut share: UncommittedUrlID = match serde_json::from_str(string) {
             Ok(share) => share,
-            Err(e) => {
-                return Failure((Status::BadRequest, UrlIDError::ParseFailure(e.to_string())))
-            }
+            Err(e) => return Error((Status::BadRequest, UrlIDError::ParseFailure(e.to_string()))),
         };
         if share.exp.is_none() {
-            share.exp = Some(std::i64::MAX) // Note it's not very idiomatic to have this defined in multiple places (both here and default), might pay to wrap in enum then reuse?
+            share.exp = Some(i64::MAX) // Note it's not very idiomatic to have this defined in multiple places (both here and default), might pay to wrap in enum then reuse?
         }
         share.crt = Some(get_time_seconds());
         Success(share)
