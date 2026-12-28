@@ -165,9 +165,7 @@ async fn search_database(conn: &SharesDbConn, search: Search) -> Result<Vec<UrlI
             ))
             .and_then(
                 |mut res: rusqlite::Statement| -> std::result::Result<Vec<UrlID>, rusqlite::Error> {
-                    res.query_map([], |row| UrlID::from_database(row))
-                        .unwrap()
-                        .collect()
+                    res.query_map([], UrlID::from_database).unwrap().collect()
                 },
             )
         })
